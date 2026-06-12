@@ -1,0 +1,18 @@
+{
+  "name": "차키 원격 제어",
+  "short_name": "차키",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#16213e",
+  "theme_color": "#16213e",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

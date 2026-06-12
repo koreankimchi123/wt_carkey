@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>🚗 차키 원격 제어</title>
+
+  <!-- ✅ PWA -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#16213e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/icon.svg">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      color: #fff;
+    }
+
+    .container {
+      max-width: 400px;
+      margin: 0 auto;
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 18px;
+      font-size: 28px;
+    }
+
+    /* 로그인 화면 */
+    #login-screen {
+      background: rgba(255,255,255,0.05);
+      border-radius: 20px;
+      padding: 40px 30px;
+      backdrop-filter: blur(10px);
+    }
+
+    .input-group {
+      margin-bottom: 16px;
+    }
+
+    .input-group label {
+      display: block;
+      margin-bottom: 8px;
+      color: #aaa;
+      font-size: 14px;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 15px;
+      border: 2px solid #333;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.3);
+      color: #fff;
+      font-size: 18px;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+
+    .input-group input:focus {
+      border-color: #4a9eff;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 8px 0 18px;
+      color: #ddd;
+      font-size: 14px;
+    }
+
+    .remember {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+
+    .remember input { transform: scale(1.15); }
+
+    .install-btn {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(0,0,0,0.25);
+      color: #fff;
+      cursor: pointer;
+      display: none;
+    }
+
+    .login-btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4a9eff, #6366f1);
+      color: #fff;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .login-btn:active { transform: scale(0.98); }
+    .login-btn:disabled { opacity: 0.5; }
+
+    .error-msg {
+      color: #ff6b6b;
+      text-align: center;
+      margin-top: 15px;
+      font-size: 14px;
+    }
+
+    /* 제어 화면 */
+    #control-screen { display: none; }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 20px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ff6b6b;
+    }
+
+    .status-dot.online {
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
+    }
+
+    .logout-btn {
+      padding: 8px 16px;
+      border: 1px solid #666;
+      border-radius: 8px;
+      background: transparent;
+      color: #aaa;
+      cursor: pointer;
+    }
+
+    /* ✅ 탭 */
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 12px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(0,0,0,0.25);
+      color: #ddd;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .tab-btn:active { transform: scale(0.98); }
+    .tab-btn.active {
+      border: none;
+      background: linear-gradient(135deg, #4a9eff, #6366f1);
+      color: #fff;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    .control-btn {
+      aspect-ratio: 1;
+      border: none;
+      border-radius: 20px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .control-btn:active { transform: scale(0.95); }
+    .control-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .control-btn .icon { font-size: 40px; }
+
+    .control-btn.unlock {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      box-shadow: 0 8px 25px rgba(34, 197, 94, 0.3);
+    }
+
+    .control-btn.lock {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      box-shadow: 0 8px 25px rgba(239, 68, 68, 0.3);
+    }
+
+    .control-btn.aircon {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      box-shadow: 0 8px 25px rgba(59, 130, 246, 0.3);
+    }
+
+    .control-btn.fuel {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      box-shadow: 0 8px 25px rgba(245, 158, 11, 0.3);
+    }
+
+    .control-btn .progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      background: rgba(255,255,255,0.5);
+      width: 0;
+      transition: width linear;
+    }
+
+    /* ✅ 에어컨 지속 탭 UI */
+    .card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 16px;
+      padding: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .muted {
+      color: #c9c9c9;
+      font-size: 13px;
+      line-height: 1.35;
+      margin-top: 10px;
+    }
+
+    .select {
+      width: 100%;
+      padding: 14px;
+      border: 2px solid #333;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.3);
+      color: #fff;
+      font-size: 16px;
+      outline: none;
+    }
+    .select:focus { border-color: #4a9eff; }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .primary-btn {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4a9eff, #6366f1);
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .secondary-btn {
+      flex: 1;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 12px;
+      background: rgba(0,0,0,0.25);
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .primary-btn:disabled, .secondary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 14px;
+      color: #e6e6e6;
+    }
+    .kv span { color: #fff; font-weight: 800; }
+
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 24px;
+      border-radius: 30px;
+      background: rgba(0,0,0,0.8);
+      color: #fff;
+      font-size: 14px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 100;
+    }
+
+    .toast.show { opacity: 1; }
+    .toast.success { background: rgba(34, 197, 94, 0.9); }
+    .toast.error { background: rgba(239, 68, 68, 0.9); }
+  </style>
+</head>
+
+<body>
+<div class="container">
+  <!-- 로그인 화면 -->
+  <div id="login-screen">
+    <h1>🚗 차키 원격 제어</h1>
+
+    <div class="input-group">
+      <label>비밀번호</label>
+      <input type="password" id="password" placeholder="비밀번호 입력" autocomplete="off">
+    </div>
+
+    <div class="row">
+      <label class="remember">
+        <input type="checkbox" id="remember">
+        <span>기억하기(자동 로그인)</span>
+      </label>
+
+      <button class="install-btn" id="install-btn">앱 설치</button>
+    </div>
+
+    <button class="login-btn" id="login-btn">로그인</button>
+    <p class="error-msg" id="login-error"></p>
+  </div>
+
+  <!-- 제어 화면 -->
+  <div id="control-screen">
+    <h1>🚗 차키 제어</h1>
+
+    <div class="status-bar">
+      <div class="status-indicator">
+        <div class="status-dot" id="status-dot"></div>
+        <span id="status-text">연결 확인 중...</span>
+      </div>
+      <button class="logout-btn" id="logout-btn">로그아웃</button>
+    </div>
+
+    <!-- ✅ 탭 버튼 -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-main-btn" data-tab="main">기본 제어</button>
+      <button class="tab-btn" id="tab-aircon-btn" data-tab="aircon">에어컨 지속</button>
+    </div>
+
+    <!-- ✅ 기본 제어 패널 -->
+    <div class="panel active" id="panel-main">
+      <div class="control-grid">
+        <button class="control-btn unlock" data-action="unlock">
+          <span class="icon">🔓</span>
+          <span>문 열기</span>
+          <div class="progress"></div>
+        </button>
+
+        <button class="control-btn lock" data-action="lock">
+          <span class="icon">🔒</span>
+          <span>문 잠금</span>
+          <div class="progress"></div>
+        </button>
+
+        <button class="control-btn aircon" data-action="aircon">
+          <span class="icon">❄️</span>
+          <span>에어컨</span>
+          <div class="progress"></div>
+        </button>
+
+        <button class="control-btn fuel" data-action="fuel">
+          <span class="icon">⛽</span>
+          <span>주유구</span>
+          <div class="progress"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ✅ 에어컨 지속 패널 -->
+    <div class="panel" id="panel-aircon">
+      <div class="card">
+        <div class="input-group" style="margin-bottom:0;">
+          <label>지속시간 선택 (5분 단위)</label>
+          <select class="select" id="aircon-duration">
+            <option value="5">5분</option>
+            <option value="10">10분</option>
+            <option value="15">15분</option>
+            <option value="20">20분</option>
+            <option value="25">25분</option>
+            <option value="30">30분</option>
+            <option value="35">35분</option>
+            <option value="40">40분</option>
+            <option value="45">45분</option>
+            <option value="50">50분</option>
+            <option value="55">55분</option>
+            <option value="60">60분</option>
+            <option value="90">90분</option>
+            <option value="120">120분</option>
+          </select>
+        </div>
+
+        <div class="btn-row">
+          <button class="primary-btn" id="aircon-start-btn">시작</button>
+          <button class="secondary-btn" id="aircon-stop-btn" disabled>중지</button>
+        </div>
+
+        <div class="kv">
+          <div>상태: <span id="aircon-keep-status">대기</span></div>
+          <div>연장횟수: <span id="aircon-kick-count">0</span></div>
+        </div>
+        <div class="kv">
+          <div>남은시간: <span id="aircon-remaining">-</span></div>
+          <div>다음연장: <span id="aircon-next">-</span></div>
+        </div>
+
+        <div class="muted">
+          • 선택한 시간 동안 5분마다 자동으로 “에어컨” 명령을 다시 보내서 유지합니다.<br>
+          • 앱이 백그라운드로 오래 가면 OS가 타이머를 지연/중지할 수 있어요(가능하면 화면 켜둔 상태 권장).
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ✅ 토큰 저장 키 (비밀번호 저장 X)
+  const TOKEN_KEY = 'carkey_token';
+
+  let authToken = localStorage.getItem(TOKEN_KEY); // remember=true면 유지
+  let statusCheckInterval = null;
+
+  const $loginScreen = document.getElementById('login-screen');
+  const $controlScreen = document.getElementById('control-screen');
+  const $password = document.getElementById('password');
+  const $remember = document.getElementById('remember');
+  const $loginBtn = document.getElementById('login-btn');
+  const $loginError = document.getElementById('login-error');
+  const $logoutBtn = document.getElementById('logout-btn');
+  const $statusDot = document.getElementById('status-dot');
+  const $statusText = document.getElementById('status-text');
+  const $toast = document.getElementById('toast');
+  const $installBtn = document.getElementById('install-btn');
+
+  // ✅ 탭
+  const $tabMainBtn = document.getElementById('tab-main-btn');
+  const $tabAirconBtn = document.getElementById('tab-aircon-btn');
+  const $panelMain = document.getElementById('panel-main');
+  const $panelAircon = document.getElementById('panel-aircon');
+
+  // ✅ 에어컨 지속 UI
+  const $airconDuration = document.getElementById('aircon-duration');
+  const $airconStartBtn = document.getElementById('aircon-start-btn');
+  const $airconStopBtn = document.getElementById('aircon-stop-btn');
+  const $airconKeepStatus = document.getElementById('aircon-keep-status');
+  const $airconKickCount = document.getElementById('aircon-kick-count');
+  const $airconRemaining = document.getElementById('aircon-remaining');
+  const $airconNext = document.getElementById('aircon-next');
+
+  function showToast(message, type = '') {
+    $toast.textContent = message;
+    $toast.className = 'toast show ' + type;
+    setTimeout(() => $toast.className = 'toast', 2000);
+  }
+
+  function showLoginScreen() {
+    $loginScreen.style.display = 'block';
+    $controlScreen.style.display = 'none';
+    if (statusCheckInterval) clearInterval(statusCheckInterval);
+    statusCheckInterval = null;
+
+    stopAirconKeepAlive(false); // ✅ 로그아웃/세션없음이면 자동연장도 중지
+  }
+
+  function showControlScreen() {
+    $loginScreen.style.display = 'none';
+    $controlScreen.style.display = 'block';
+    checkStatus();
+    statusCheckInterval = setInterval(checkStatus, 3000);
+  }
+
+  function authHeaders() {
+    return {
+      'Authorization': 'Bearer ' + authToken
+    };
+  }
+
+  async function checkStatus() {
+    if (!authToken) {
+      showLoginScreen();
+      return;
+    }
+    try {
+      const res = await fetch('/api/status', { headers: authHeaders() });
+
+      if (res.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        authToken = null;
+        showToast('세션 만료. 다시 로그인하세요.', 'error');
+        showLoginScreen();
+        return;
+      }
+
+      const data = await res.json();
+      if (data.connected) {
+        $statusDot.classList.add('online');
+        $statusText.textContent = '디바이스 연결됨';
+      } else {
+        $statusDot.classList.remove('online');
+        $statusText.textContent = '디바이스 오프라인';
+      }
+    } catch (e) {
+      $statusDot.classList.remove('online');
+      $statusText.textContent = '서버 연결 오류';
+    }
+  }
+
+  // ✅ 공통 명령 전송(자동연장에서도 재사용)
+  async function sendAction(action, { successToast = true, successMessage = null } = {}) {
+    if (!authToken) {
+      showToast('로그인이 필요합니다.', 'error');
+      showLoginScreen();
+      return { ok: false, unauthorized: true };
+    }
+
+    try {
+      const res = await fetch('/api/command', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders()
+        },
+        body: JSON.stringify({ action })
+      });
+
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+
+      if (res.ok) {
+        if (successToast) showToast(successMessage || '✅ 완료', 'success');
+        return { ok: true, data };
+      }
+
+      if (res.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        authToken = null;
+        showToast('세션 만료. 다시 로그인하세요.', 'error');
+        showLoginScreen();
+        return { ok: false, unauthorized: true, data };
+      }
+
+      showToast(`❌ ${data.error || '실패'}`, 'error');
+      return { ok: false, data };
+    } catch (e) {
+      showToast('❌ 명령 전송 실패', 'error');
+      return { ok: false, error: e };
+    }
+  }
+
+  // ✅ 로그인
+  $loginBtn.onclick = async () => {
+    const password = $password.value.trim();
+    if (!password) return;
+
+    $loginBtn.disabled = true;
+    $loginError.textContent = '';
+
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password, remember: $remember.checked })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        authToken = data.token;
+
+        if ($remember.checked) {
+          localStorage.setItem(TOKEN_KEY, authToken);
+        } else {
+          localStorage.removeItem(TOKEN_KEY);
+        }
+
+        $password.value = '';
+        showToast('로그인 완료', 'success');
+        showControlScreen();
+      } else {
+        $loginError.textContent = data.error || '로그인 실패';
+      }
+    } catch (e) {
+      $loginError.textContent = '서버 연결 오류';
+    }
+
+    $loginBtn.disabled = false;
+  };
+
+  // 엔터키 로그인
+  $password.onkeypress = (e) => {
+    if (e.key === 'Enter') $loginBtn.click();
+  };
+
+  // ✅ 로그아웃
+  $logoutBtn.onclick = async () => {
+    try {
+      if (authToken) {
+        await fetch('/api/logout', {
+          method: 'POST',
+          headers: { ...authHeaders() }
+        });
+      }
+    } catch (_) {}
+
+    localStorage.removeItem(TOKEN_KEY);
+    authToken = null;
+    showToast('로그아웃', 'success');
+    showLoginScreen();
+  };
+
+  // ✅ 탭 전환
+  function setTab(tab) {
+    const isMain = tab === 'main';
+    $tabMainBtn.classList.toggle('active', isMain);
+    $tabAirconBtn.classList.toggle('active', !isMain);
+    $panelMain.classList.toggle('active', isMain);
+    $panelAircon.classList.toggle('active', !isMain);
+  }
+  $tabMainBtn.onclick = () => setTab('main');
+  $tabAirconBtn.onclick = () => setTab('aircon');
+
+  // ✅ 버튼 클릭(기본 제어)
+  document.querySelectorAll('.control-btn').forEach(btn => {
+    btn.onclick = async () => {
+      const action = btn.dataset.action;
+
+      btn.disabled = true;
+      const progress = btn.querySelector('.progress');
+
+      // 에어컨은 3초 홀드 시각화
+      if (action === 'aircon') {
+        progress.style.transition = 'width 3s linear';
+        progress.style.width = '100%';
+      }
+
+      const actionNames = {
+        unlock: '문 열기',
+        lock: '문 잠금',
+        aircon: '에어컨',
+        fuel: '주유구'
+      };
+
+      const result = await sendAction(action, {
+        successToast: false
+      });
+
+      if (result.ok) {
+        showToast(`✅ ${actionNames[action] || action} 완료`, 'success');
+      }
+
+      if (action === 'aircon') {
+        // 시각화용 홀드
+        await new Promise(r => setTimeout(r, 3000));
+      }
+
+      progress.style.transition = 'none';
+      progress.style.width = '0';
+      setTimeout(() => progress.style.transition = '', 50);
+
+      btn.disabled = false;
+    };
+  });
+
+  // =====================================================================
+  // ✅ 에어컨 지속(5분마다 자동 재전송)
+  // =====================================================================
+  const KICK_INTERVAL_MS = 5 * 60 * 1000;
+
+  const airconKeepAlive = {
+    active: false,
+    startAt: 0,
+    durationMs: 0,
+    kicks: 0,
+    kickIntervalId: null,
+    uiTickId: null,
+    endTimeoutId: null
+  };
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function formatMMSS(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${pad2(r)}`;
+  }
+
+  function updateAirconUI() {
+    if (!airconKeepAlive.active) {
+      $airconKeepStatus.textContent = '대기';
+      $airconKickCount.textContent = '0';
+      $airconRemaining.textContent = '-';
+      $airconNext.textContent = '-';
+      $airconStartBtn.disabled = false;
+      $airconStopBtn.disabled = true;
+      return;
+    }
+
+    const now = Date.now();
+    const elapsed = now - airconKeepAlive.startAt;
+    const remaining = airconKeepAlive.durationMs - elapsed;
+
+    $airconKeepStatus.textContent = '자동 연장 중';
+    $airconKickCount.textContent = String(airconKeepAlive.kicks);
+    $airconRemaining.textContent = formatMMSS(remaining);
+
+    // 다음 연장까지(마지막 5분 구간이면 '-'로)
+    const lastKickTime = airconKeepAlive.startAt + (airconKeepAlive.kicks - 1) * KICK_INTERVAL_MS;
+    const nextKickTime = lastKickTime + KICK_INTERVAL_MS;
+    const needMoreKick = (elapsed < airconKeepAlive.durationMs - KICK_INTERVAL_MS);
+
+    if (!needMoreKick) {
+      $airconNext.textContent = '-';
+    } else {
+      $airconNext.textContent = formatMMSS(nextKickTime - now);
+    }
+
+    $airconStartBtn.disabled = true;
+    $airconStopBtn.disabled = false;
+  }
+
+  async function startAirconKeepAlive() {
+    const minutes = parseInt($airconDuration.value, 10);
+    if (!minutes || minutes % 5 !== 0) {
+      showToast('5분 단위로 선택하세요.', 'error');
+      return;
+    }
+
+    // 기존 동작 중이면 먼저 중지
+    stopAirconKeepAlive(false);
+
+    // 시작 즉시 1회 전송
+    const first = await sendAction('aircon', {
+      successToast: false
+    });
+
+    if (!first.ok) return;
+
+    airconKeepAlive.active = true;
+    airconKeepAlive.startAt = Date.now();
+    airconKeepAlive.durationMs = minutes * 60 * 1000;
+    airconKeepAlive.kicks = 1;
+
+    // 5분마다 재전송 (단, 마지막 5분 구간에서는 추가 전송 안 함)
+    airconKeepAlive.kickIntervalId = setInterval(async () => {
+      if (!airconKeepAlive.active) return;
+
+      const now = Date.now();
+      const elapsed = now - airconKeepAlive.startAt;
+
+      // 종료 시간이면 스톱
+      if (elapsed >= airconKeepAlive.durationMs) return;
+
+      // 마지막 5분 구간이 아니면 연장(예: 10분이면 0분/5분에만 전송)
+      if (elapsed < airconKeepAlive.durationMs - KICK_INTERVAL_MS) {
+        const r = await sendAction('aircon', { successToast: false });
+
+        if (!r.ok) {
+          // 실패하면 자동연장 중지(세션만료/오류 등)
+          stopAirconKeepAlive(true, '에어컨 자동 연장 실패로 중지됨');
+          return;
+        }
+
+        airconKeepAlive.kicks += 1;
+        updateAirconUI();
+      }
+    }, KICK_INTERVAL_MS);
+
+    // 종료 타이머
+    airconKeepAlive.endTimeoutId = setTimeout(() => {
+      stopAirconKeepAlive(true, '설정한 지속시간이 종료되었습니다.');
+    }, airconKeepAlive.durationMs);
+
+    // UI 갱신(1초)
+    airconKeepAlive.uiTickId = setInterval(updateAirconUI, 1000);
+
+    updateAirconUI();
+    showToast(`에어컨 자동 연장 시작 (${minutes}분)`, 'success');
+  }
+
+  function stopAirconKeepAlive(showToastMsg = true, msg = '에어컨 자동 연장 중지') {
+    if (airconKeepAlive.kickIntervalId) clearInterval(airconKeepAlive.kickIntervalId);
+    if (airconKeepAlive.uiTickId) clearInterval(airconKeepAlive.uiTickId);
+    if (airconKeepAlive.endTimeoutId) clearTimeout(airconKeepAlive.endTimeoutId);
+
+    airconKeepAlive.active = false;
+    airconKeepAlive.startAt = 0;
+    airconKeepAlive.durationMs = 0;
+    airconKeepAlive.kicks = 0;
+    airconKeepAlive.kickIntervalId = null;
+    airconKeepAlive.uiTickId = null;
+    airconKeepAlive.endTimeoutId = null;
+
+    updateAirconUI();
+    if (showToastMsg) showToast(msg, 'success');
+  }
+
+  $airconStartBtn.onclick = startAirconKeepAlive;
+  $airconStopBtn.onclick = () => stopAirconKeepAlive(true, '에어컨 자동 연장 중지');
+
+  // =====================================================================
+  // ✅ PWA: Service Worker 등록 + 설치 버튼
+  // =====================================================================
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    $installBtn.style.display = 'inline-block';
+  });
+
+  $installBtn.onclick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    $installBtn.style.display = 'none';
+  };
+
+  // 초기화
+  if (authToken) {
+    showControlScreen();
+  } else {
+    showLoginScreen();
+  }
+
+  // ✅ 초기 UI 반영
+  updateAirconUI();
+</script>
+</body>
+</html>
